@@ -118,8 +118,6 @@ function workspaceContextStub(workDir: string): IWorkspaceContext {
     source: 'local',
     meta: { id: 'wd_test', root: workDir, name: 'test', createdAt: 0, lastOpenedAt: 0 },
     persistenceScope: 'sessions/wd_test',
-    osBackendId: 'local',
-    persistenceBackendId: 'local',
   };
 }
 
@@ -160,6 +158,7 @@ async function withFixture(run: (fixture: Fixture) => Promise<void>): Promise<vo
       make('work'),
       make('extra-agents'),
     ]);
+    await mkdir(join(workDir, '.git'));
     await run({ homeDir, osHomeDir, workDir, extraDir });
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -294,6 +293,7 @@ function makeStack(fixture: Fixture, opts?: StackOptions) {
   const seed: ISessionAgentProfileCatalogSeed = {
     _serviceBrand: undefined,
     workspaceKey: workspaceContext.workspaceId,
+    loadExplicitFiles: false,
   };
   const catalog = new SessionAgentProfileCatalogService(
     registry,

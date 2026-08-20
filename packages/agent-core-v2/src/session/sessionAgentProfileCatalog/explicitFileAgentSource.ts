@@ -35,6 +35,8 @@ import {
 import { IHostFileSystem, type HostDirEntry } from '#/os/interface/hostFileSystem';
 import { ISessionContext } from '#/session/sessionContext/sessionContext';
 
+import { ISessionAgentProfileCatalogSeed } from './agentProfileCatalogSeed';
+
 export interface IExplicitFileAgentSource {
   readonly _serviceBrand: undefined;
   readonly ready: Promise<void>;
@@ -52,10 +54,11 @@ export class ExplicitFileAgentSource implements IExplicitFileAgentSource {
 
   constructor(
     @ISessionContext private readonly sessionContext: ISessionContext,
+    @ISessionAgentProfileCatalogSeed private readonly seed: ISessionAgentProfileCatalogSeed,
     @IAgentProfileRegistry private readonly registry: IAgentProfileRegistry,
     @IHostFileSystem private readonly fs: IHostFileSystem,
   ) {
-    this.readyPromise = this.load().then((contribution) => {
+    this.readyPromise = (this.seed.loadExplicitFiles ? this.load() : Promise.resolve({ profiles: [] })).then((contribution) => {
       this.contributionData = contribution;
     });
     void this.readyPromise.catch(() => undefined);
