@@ -13,6 +13,7 @@ import type {
   ApprovalResponse,
   Event,
   GoalSnapshot,
+  ResearchStatusSnapshot,
   Session,
 } from '@moonshot-ai/kimi-code-sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -4096,6 +4097,29 @@ command = "vim"
     expect(expanded).toContain('Keep the src/tui compaction notes.');
   });
 
+  it('syncs Ctrl+O expansion state to the visible Research Board', async () => {
+    const { driver } = await makeDriver();
+    const snapshot: ResearchStatusSnapshot = {
+      mode: 'ready',
+      loopStatus: 'active',
+      questions: [],
+      lines: [],
+      openQuestionCount: 0,
+      activeQuestionCount: 0,
+      blockedQuestionCount: 0,
+      alerts: [],
+      aitpHealth: { phase: 'ready' },
+      revision: 1,
+    };
+    driver.state.researchBoard.setSnapshot(snapshot);
+    expect(driver.state.researchBoard.isExpanded()).toBe(false);
+
+    driver.state.editor.onToggleToolExpand?.();
+    expect(driver.state.researchBoard.isExpanded()).toBe(true);
+    driver.state.editor.onToggleToolExpand?.();
+    expect(driver.state.researchBoard.isExpanded()).toBe(false);
+  });
+
   it('honors existing tool output expansion when a compaction block is created', async () => {
     const { driver } = await makeDriver();
     const sendQueued = vi.fn();
@@ -7055,7 +7079,7 @@ command = "vim"
     });
   });
 
-  it('refreshes only OAuth provider models before opening /model picker', async () => {
+  it('refreshes all supported provider models before opening /model picker', async () => {
     const { driver } = await makeDriver(makeSession(), {
       getConfig: vi.fn(async () => ({
         models: {
@@ -7070,10 +7094,7 @@ command = "vim"
       })),
     });
     const tui = driver as unknown as KimiTUI;
-    const refreshProviderModels = vi
-      .spyOn(tui.authFlow, 'refreshProviderModels')
-      .mockRejectedValue(new Error('full provider refresh should not run'));
-    const refreshOAuthProviderModels = vi.fn(async () => {
+    const refreshProviderModels = vi.spyOn(tui.authFlow, 'refreshProviderModels').mockImplementation(async () => {
       await Promise.resolve();
       tui.setAppState({
         availableModels: {
@@ -7088,12 +7109,6 @@ command = "vim"
       });
       return { changed: [], unchanged: ['managed:kimi-code'], failed: [] };
     });
-    (
-      tui.authFlow as unknown as {
-        refreshOAuthProviderModels: typeof refreshOAuthProviderModels;
-      }
-    ).refreshOAuthProviderModels = refreshOAuthProviderModels;
-
     driver.handleUserInput('/model');
 
     await vi.waitFor(() => {
@@ -7103,11 +7118,10 @@ command = "vim"
       expect(output).toContain('Fresh Kimi K2');
       expect(output).not.toContain('Old Kimi K2');
     });
-    expect(refreshOAuthProviderModels).toHaveBeenCalledOnce();
-    expect(refreshProviderModels).not.toHaveBeenCalled();
+    expect(refreshProviderModels).toHaveBeenCalledOnce();
   });
 
-  it('opens /model picker after 2s when OAuth refresh is still pending', async () => {
+  it('opens /model picker after 2s when provider refresh is still pending', async () => {
     const { driver } = await makeDriver(makeSession(), {
       getConfig: vi.fn(async () => ({
         models: {
@@ -7122,19 +7136,19 @@ command = "vim"
       })),
     });
     const tui = driver as unknown as KimiTUI;
-    const refreshOAuthProviderModels = vi.fn(() => new Promise<never>(() => {}));
+    const refreshProviderModels = vi.fn(() => new Promise<never>(() => {}));
     (
       tui.authFlow as unknown as {
-        refreshOAuthProviderModels: typeof refreshOAuthProviderModels;
+        refreshProviderModels: typeof refreshProviderModels;
       }
-    ).refreshOAuthProviderModels = refreshOAuthProviderModels;
+    ).refreshProviderModels = refreshProviderModels;
 
     vi.useFakeTimers();
     try {
       driver.handleUserInput('/model');
       await Promise.resolve();
 
-      expect(refreshOAuthProviderModels).toHaveBeenCalledOnce();
+      expect(refreshProviderModels).toHaveBeenCalledOnce();
       expect(driver.state.editorContainer.children[0]).not.toBeInstanceOf(TabbedModelSelectorComponent);
 
       await vi.advanceTimersByTimeAsync(1_999);
@@ -7252,11 +7266,11 @@ command = "vim"
         );
       });
       expect(copyTextToClipboard).toHaveBeenCalledWith(
-        "cd '/tmp/proj-a' && kimi --resume 'ses-fork'",
+        "cd '/tmp/proj-a' && hakimi --resume 'ses-fork'",
       );
       const transcript = driver.state.transcriptContainer.render(120).join('\n');
       expect(transcript).toContain(
-        "To enter the fork in a new process, run: cd '/tmp/proj-a' && kimi --resume 'ses-fork'",
+        "To enter the fork in a new process, run: cd '/tmp/proj-a' && hakimi --resume 'ses-fork'",
       );
       expect(transcript).toContain('Command copied to clipboard');
       expect(driver.getCurrentSessionId()).toBe('ses-source');
@@ -7283,7 +7297,7 @@ command = "vim"
     await vi.waitFor(() => {
       const transcript = driver.state.transcriptContainer.render(120).join('\n');
       expect(transcript).toContain(
-        "To enter the fork in a new process, run: cd '/tmp/proj-a' && kimi --resume 'ses-fork'",
+        "To enter the fork in a new process, run: cd '/tmp/proj-a' && hakimi --resume 'ses-fork'",
       );
       expect(transcript).toContain('Failed to copy command to clipboard');
     });
@@ -7324,7 +7338,7 @@ command = "vim"
       // cmd.exe's `cd` does not switch drives; pushd works in cmd + PowerShell.
       await vi.waitFor(() => {
         expect(copyTextToClipboard).toHaveBeenCalledWith(
-          'pushd "D:\\proj" && kimi --resume "ses-fork"',
+          'pushd "D:\\proj" && hakimi --resume "ses-fork"',
         );
       });
       expect(driver.getCurrentSessionId()).toBe('ses-source');
