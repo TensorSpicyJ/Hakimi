@@ -1,5 +1,13 @@
 # @moonshot-ai/kimi-code-sdk
 
+## 0.19.0
+
+### Minor Changes
+
+- [`322e0f0`](https://github.com/bhjia-phys/Hakimi/commit/322e0f0ea3fdb40e005e51c5935021fedff1820e) Thanks [@bhjia-phys](https://github.com/bhjia-phys)! - Add experimental AITP Research Mode with revision-safe steering, contract-validated AITP reads and writes, durable checkpoints, multi-line Research state, and a live Board that projects Todo actions. Run `/research on` to enter and `Ctrl-O` to expand the Board; hide the capability with `KIMI_CODE_EXPERIMENTAL_AITP_RESEARCH_MODE=0`.
+
+- [#2934](https://github.com/MoonshotAI/kimi-code/pull/2934) [`61591bc`](https://github.com/bhjia-phys/Hakimi/commit/61591bce09f4467aa1664cb8ecb6aa6904b7accd) Thanks [@chengluyu](https://github.com/chengluyu)! - Add `session.promptWithSkills(input, skills)` to submit one prompt with one or more skill activations bundled into the same user message — one turn, one undo unit (v2 engine only; rejects on the v1 engine).
+
 ## 0.18.0
 
 ### Minor Changes

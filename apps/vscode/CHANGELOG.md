@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1
+
+### Patch Changes
+
+- Updated dependencies [[`322e0f0`](https://github.com/bhjia-phys/Hakimi/commit/322e0f0ea3fdb40e005e51c5935021fedff1820e), [`61591bc`](https://github.com/bhjia-phys/Hakimi/commit/61591bce09f4467aa1664cb8ecb6aa6904b7accd)]:
+  - @moonshot-ai/kimi-code-sdk@0.19.0
+
 ## 0.7.0
 
 ### Minor Changes
