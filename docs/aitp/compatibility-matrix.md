@@ -26,12 +26,12 @@ read transport 与 version-0 prepare/save envelope 的严格 Zod 校验、与 0.
 Research state（Question/Line/Focus、三轴问题模型、revision steering、pending
 checkpoint barrier、Goal complete guard）、mode/loop/Question/Focus/checkpoint
 的单一完整 snapshot push、active step 的语义状态维护 guidance、
-protocol/node-sdk/kap-server/klient 表面、TUI `/research` Board/manager 与
-stale-hydrate 防护。`check` exit 0/1 都解析为报告；warning-only 不降级，
-error finding 阻止 checkpoint cursor；exit 2 优先解析 stdout 的严格 AITP
-错误包，argparse stderr-only misuse 只作为命令错误。`/research on` 只激活
-capability 和 Board，不调度模型 turn；Goal 仍是跨 turn continuation 的
-唯一 owner。
+protocol/node-sdk/kap-server/klient 表面、TUI 与 Web `/research`、live Board、
+line-first Manager，以及 stale hydrate/request 防护。`check` exit 0/1 都解析为
+报告；warning-only 不降级，error finding 阻止 checkpoint cursor；exit 2
+优先解析 stdout 的严格 AITP 错误包，argparse stderr-only misuse 只作为
+命令错误。`/research on` 只激活 capability 和 Board，不调度模型 turn；
+Goal 仍是跨 turn continuation 的唯一 owner。
 flag 开启时普通启动已开放 `/research` 与 `EnterAITPMode`，但仅开放
 入口——进入模式仍需 `/research on` 或模型入口，inactive 状态零 AITP
 I/O。flag off 时（`=0` 或 `/experiments`）所有 AITP 工具、skill 和
@@ -40,6 +40,19 @@ backfill 不作为模型工具暴露。typed question/line registry、
 literature/compute/Portfolio、H6 未实现。H6/C6 native
 method-distillation orchestration 是 **planned，unavailable**。
 §1/§2/§3/§5/§6 已更新到当前状态；§4/§7 保留历史 baseline 证据。
+
+**Hakimi 侧更新（2026-08-26）：** Web 的 H0–H5 UI 已接通：composer
+中的 `/research` 走 Research command endpoint，live Board 展示
+`probing`/`ready`/`degraded`、Research snapshot 与 checkpoint，line-first
+Manager 使用点击/表单并在 stale revision 后刷新同一 session 的 authoritative
+snapshot；checkpoint commit 必须显式提供已有 AITP `entryId`，Web 不直接写
+AITP。Web production source cutover 也已完成，`apps/kimi-web` 是唯一被跟踪的
+source；`dist-web` 与 `web-base.json` 在 package/native build 时生成且不入库，
+由 canonical build 与 schema v4 source/recipe/bundle provenance 约束。
+**本次未访问外部 AITP checkout**，因此 AITP HEAD
+`eae1bce5eba367a5f6db6ba73ff0912dd3a5e290`、0.8.0、CLI/schema/gate 与
+154 tests 仍沿用 2026-08-23/24 的最后核验事实，不作新的外部兼容性声明；H6
+仍是 **planned，unavailable**。
 
 ## 1. Command matrix (Hakimi view)
 
@@ -202,6 +215,9 @@ Hakimi 侧（并行）：
 - H5 **已实现（实验性）**：读取 `backfill-0.1` 成功
   envelope 和 `sha256-once:`/policy finding codes（无 transport schema
   变化）；`backfill` 不作为模型工具暴露，不自动 `--apply`。
+- H0–H5 Web UI **已实现（实验性）**：`/research`、live Board、line-first
+  Manager、`probing`/`degraded`、live/request stale 防护和显式 `entryId`
+  checkpoint linking 已接通；Web 不调用 AITP write CLI，也不写 canonical files。
 - H6：**planned，unavailable**。native method-distillation orchestration：
   Session-scope coordinator、candidate/proposal lifecycle、human question +
   decision write、crash/resume。前置：H0–H5 全部落地 + reviewed

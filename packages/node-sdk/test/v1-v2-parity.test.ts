@@ -188,7 +188,27 @@ interface ExperimentalFeatureLike {
   description?: string;
 }
 
+const ENGINE_SPECIFIC_SKILLS = new Set([
+  'tower',
+  'check-hakimi-docs',
+  'check-kimi-code-docs',
+]);
+
+function projectSkillCatalog(skills: readonly SkillSummary[], home: HomePair): unknown {
+  return scrubHomePrefixes(
+    skills.filter((skill) => !ENGINE_SPECIFIC_SKILLS.has(skill.name)),
+    home,
+  );
+}
+
 const KNOWN_DIFFS = {
+  // Hakimi v2 replaces the upstream Kimi product-doc skill with the downstream
+  // `check-hakimi-docs` skill and retains `check-kimi-code-docs` only as a
+  // non-model-invocable compatibility alias. v1 keeps the original Kimi skill;
+  // these product-specific builtins are projected out while all other workspace
+  // skills still compare in full. `tower` is likewise v2-only.
+  listWorkspaceSkills: (skills: readonly SkillSummary[], home: HomePair): unknown =>
+    projectSkillCatalog(skills, home),
   // v2's flag registry is per-domain and already carries flags v1 does not
   // have (minidb backend, subagent); v1-only flags would be the symmetric
   // case. Parity is enforced on the intersection of ids until the registries
@@ -347,16 +367,11 @@ const KNOWN_DIFFS = {
     if (manifest['title'] === 'New Session') delete manifest['title'];
     return projected;
   },
-  // Session skills: `path`s point into each engine's own home (user skills)
-  // or the shared packages (builtins) — after the home-prefix scrub the
-  // summaries compare in full. The builtin `tower` skill is v2-only (the v1
-  // tower implementation was removed ahead of v1's deprecation), so it is
-  // projected out — an engine gap, not catalog data.
+  // Session skills use the same accepted product-specific builtin projection
+  // as the workspace catalog; user and project skill paths compare after the
+  // per-home prefix scrub.
   listSkills: (skills: readonly SkillSummary[], home: HomePair): unknown =>
-    scrubHomePrefixes(
-      skills.filter((skill) => skill.name !== 'tower'),
-      home,
-    ),
+    projectSkillCatalog(skills, home),
 } satisfies Record<string, (value: never, other: never) => unknown>;
 
 /** See the KNOWN_DIFFS goal note above for what this projects and why. */
@@ -457,11 +472,21 @@ function projectResumedAgents(
  *   the engines (the subagent/cron docs embed engine-specific facts), and
  *   v1 additionally registers the `select_tools` meta tool v2 has no
  *   counterpart for — both are engine design, not resume data. v2's default
- *   profile also carries `TowerInit` (the tower-mode entry point); tower is
- *   v2-only, so the tool is projected out of both rosters. A model-less
- *   agent's roster is not compared at all (v1 initializes builtin tools
- *   only on a profiled agent; v2 exposes them unbound).
+ *   profile also carries `TowerInit` (the tower-mode entry point), the Hakimi
+ *   `EnterAITPMode` feature tool, and the provider-routing tools
+ *   `GetProviderUsage` / `SetSubagentPreset`; all four are intentionally
+ *   v2-only and projected out. A model-less agent's roster is not compared at
+ *   all (v1 initializes builtin tools only on a profiled agent; v2 exposes
+ *   them unbound).
  */
+const RESUME_TOOL_ROSTER_DIFFS = new Set([
+  'select_tools',
+  'TowerInit',
+  'EnterAITPMode',
+  'GetProviderUsage',
+  'SetSubagentPreset',
+]);
+
 function projectResumedAgent(agent: ResumedAgentState, home: HomePair): unknown {
   const projected = scrubHomePrefixes(agent, home) as Record<string, unknown>;
   const config = projected['config'] as Record<string, unknown>;
@@ -475,8 +500,7 @@ function projectResumedAgent(agent: ResumedAgentState, home: HomePair): unknown 
   } else {
     const tools = projected['tools'] as readonly Record<string, unknown>[];
     projected['tools'] = tools
-      .filter((tool) => tool['name'] !== 'select_tools')
-      .filter((tool) => tool['name'] !== 'TowerInit')
+      .filter((tool) => !RESUME_TOOL_ROSTER_DIFFS.has(String(tool['name'])))
       .map((tool) => ({ name: tool['name'], active: tool['active'], source: tool['source'] }))
       .toSorted((a, b) => String(a.name).localeCompare(String(b.name)));
   }
@@ -694,12 +718,9 @@ describe('v1↔v2 return-value parity', () => {
         v1.listWorkspaceSkills(workDir),
         v2.listWorkspaceSkills(workDir),
       ]);
-      // The builtin `tower` skill is v2-only (the v1 tower implementation
-      // was removed ahead of v1's deprecation) — project it out.
-      const withoutTower = (skills: readonly SkillSummary[]): readonly SkillSummary[] =>
-        skills.filter((skill) => skill.name !== 'tower');
-      expect(normalize(withoutTower(v2Skills), 'name')).toEqual(
-        normalize(withoutTower(v1Skills), 'name'),
+      const project = KNOWN_DIFFS.listWorkspaceSkills;
+      expect(normalize(project(v2Skills, { raw: homeDir, real: await realpath(homeDir) }), 'name')).toEqual(
+        normalize(project(v1Skills, { raw: homeDir, real: await realpath(homeDir) }), 'name'),
       );
     } finally {
       await closeAll(v1, v2);

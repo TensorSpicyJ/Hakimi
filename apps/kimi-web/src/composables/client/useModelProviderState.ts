@@ -584,7 +584,10 @@ export function useModelProviderState(
 
     if (targetSessionId === null) {
       if (model !== undefined) draftModel.value = model;
-      if (thinking !== undefined && rawState.activeSessionId == null) {
+      if (
+        thinking !== undefined &&
+        (rawState.activeSessionId === null || rawState.activeSessionId === undefined)
+      ) {
         rawState.thinking = thinking;
       }
       return true;

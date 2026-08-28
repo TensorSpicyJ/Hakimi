@@ -13,13 +13,9 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import {
-  assertWebAssets,
-  WEB_SOURCE_REPOSITORY,
-} from '../apps/kimi-code/scripts/check-web-assets.mjs';
 import {
   formatReleaseTag,
   isValidSemver,
@@ -27,9 +23,10 @@ import {
 } from '../apps/kimi-code/scripts/native/release-tag.mjs';
 
 const root = resolve(import.meta.dirname, '..');
+const rootPackagePath = join(root, 'package.json');
 const cliPackagePath = join(root, 'apps/kimi-code/package.json');
 const upstreamBasePath = join(root, 'apps/kimi-code/upstream-base.json');
-const webBasePath = join(root, 'apps/kimi-code/web-base.json');
+const webBuildScriptPath = join(root, 'apps/kimi-code/scripts/build-web-assets.mjs');
 const changesetConfigPath = join(root, '.changeset/config.json');
 const changesetDir = join(root, '.changeset');
 const appConstantsPath = join(root, 'apps/kimi-code/src/constant/app.ts');
@@ -129,25 +126,61 @@ check(
 );
 
 // ---------------------------------------------------------------------------
-// 2.1 External Web bundle provenance
+// 2.1 Build-time Web asset delivery
 // ---------------------------------------------------------------------------
 
+const rootPackage = parseJsonFile(rootPackagePath);
+const packageFiles = Array.isArray(cliPackage.files) ? cliPackage.files : [];
+check('package publishes dist-web', packageFiles.includes('dist-web'));
+check('package publishes web-base.json', packageFiles.includes('web-base.json'));
+check('Web source build entry exists', existsSync(webBuildScriptPath));
 check(
-  'package publishes web-base.json',
-  Array.isArray(cliPackage.files) && cliPackage.files.includes('web-base.json'),
+  'root build:web-assets invokes the source build entry',
+  rootPackage.scripts?.['build:web-assets'] ===
+    'node apps/kimi-code/scripts/build-web-assets.mjs',
+  JSON.stringify(rootPackage.scripts?.['build:web-assets']),
 );
+check(
+  'CLI package build generates Web assets',
+  typeof cliPackage.scripts?.build === 'string' &&
+    cliPackage.scripts.build.startsWith('node scripts/build-web-assets.mjs && '),
+  JSON.stringify(cliPackage.scripts?.build),
+);
+check(
+  'CLI package prepack generates Web assets',
+  cliPackage.scripts?.prepack === 'node scripts/build-web-assets.mjs',
+  JSON.stringify(cliPackage.scripts?.prepack),
+);
+
 try {
-  await assertWebAssets();
-  check('dist-web matches its recorded provenance', true);
-  const webBase = parseJsonFile(webBasePath);
+  const tracked = git([
+    'ls-files',
+    '--',
+    'apps/kimi-code/dist-web',
+    'apps/kimi-code/web-base.json',
+  ])
+    .split('\n')
+    .filter(Boolean);
+  const pendingDeletion = new Set(
+    git([
+      'ls-files',
+      '--deleted',
+      '--',
+      'apps/kimi-code/dist-web',
+      'apps/kimi-code/web-base.json',
+    ])
+      .split('\n')
+      .filter(Boolean),
+  );
+  const remainingTracked = tracked.filter((path) => !pendingDeletion.has(path));
   check(
-    'web-base.json repository matches the canonical source identifier',
-    webBase.repository === WEB_SOURCE_REPOSITORY,
-    JSON.stringify(webBase.repository),
+    'generated Web outputs are not tracked',
+    remainingTracked.length === 0,
+    remainingTracked.join(', '),
   );
 } catch (error) {
   check(
-    'dist-web matches its recorded provenance',
+    'generated Web outputs are not tracked',
     false,
     error instanceof Error ? error.message : String(error),
   );

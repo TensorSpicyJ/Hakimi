@@ -32,6 +32,10 @@ reports/
 .superpowers/
 /plan/
 
+# Build-time Web package assets
+/apps/kimi-code/dist-web/
+/apps/kimi-code/web-base.json
+
 # Agent scratch / throwaway files - do not commit
 .tmp/
 HANDOVER*.md

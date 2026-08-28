@@ -230,7 +230,7 @@ import {
   type ServicesAccessor,
   type SessionSummary as V2SessionSummary,
 } from '@moonshot-ai/agent-core-v2';
-import type { AgentHandle, Klient } from '@moonshot-ai/klient';
+import { RPCError, type AgentHandle, type Klient } from '@moonshot-ai/klient';
 import { createKlient } from '@moonshot-ai/klient/memory';
 import { assertKimiHostIdentity, createKimiDefaultHeaders } from '@moonshot-ai/kimi-code-oauth';
 
@@ -1669,7 +1669,18 @@ export class SDKRpcClientV2 extends SDKRpcClientBase {
    */
   override async setModel(input: SetSessionModelRpcInput): Promise<SetSessionModelRpcResult> {
     const agent = await this.agentFacade(input.sessionId);
-    return agent.setModel(input.model);
+    try {
+      return await agent.setModel(input.model);
+    } catch (error) {
+      const domainCode =
+        error instanceof RPCError && typeof error.details === 'object' && error.details !== null
+          ? Reflect.get(error.details, 'code')
+          : undefined;
+      if (domainCode === ErrorCodes.CONFIG_INVALID) {
+        throw new KimiError(ErrorCodes.CONFIG_INVALID, error.message);
+      }
+      throw error;
+    }
   }
 
   /**
